@@ -2,7 +2,7 @@ import * as net from './net.js';
 import { render, replay, sizeCanvas, release, strokesFrom } from './draw.js';
 import { $, showScreen, toast, haptic } from './ui.js';
 import { albumBlob } from './album.js';
-import { authorOf, nextReveal, prevReveal, verbs, finale } from './game.js';
+import { authorOf, nextReveal, prevReveal, verbs } from './game.js';
 import { sound } from './sound.js';
 import { S, room, quiet, nameOf, colorOf, isHost, gameKey, avatar, textOf } from './state.js';
 
@@ -48,11 +48,8 @@ export async function onReveal() {
   const said = verbsOf(entries);
   for (let k = from; k < to; k++) feed.append(entryEl(entries[k], said[k], k === to - 1 && !pos.fin && !fresh));
   const live = to > from && !fresh;
-  // the whole album is on screen: close it with its "before and after"
-  const end = to === N && !feed.querySelector('.finale') ? finaleOf(entries) : null;
-  if (end) feed.append(finaleEl(end, live && !pos.fin));
   if (live && !isHost()) haptic('light');
-  if (live) sound(end && !pos.fin ? 'finale' : 'step');
+  if (live) sound(to === N ? 'finale' : 'step');        // a little fanfare when an album is complete
   S.rv.shown = to;
   requestAnimationFrame(() => {
     const last = feed.lastElementChild;
@@ -62,36 +59,6 @@ export async function onReveal() {
 }
 // What each step says next to the name ("ha disegnato", "ha visto", "ha scritto").
 const verbsOf = entries => verbs(entries.map(e => e.k % 2 === 1 && strokesFrom(e.v && e.v.s).length > 0));
-const finaleOf = entries => finale(entries.map(e => (e.k % 2 ? '' : textOf(e))));
-function finaleEl({ from, to }, party) {
-  const el = document.createElement('section');
-  el.className = 'finale';
-  const eb = document.createElement('div'); eb.className = 'eyebrow'; eb.textContent = 'È partito da';
-  const a = document.createElement('p'); a.className = 'from'; a.textContent = from;
-  const arrow = document.createElement('div'); arrow.className = 'arrow'; arrow.textContent = '↓'; arrow.setAttribute('aria-hidden', 'true');
-  const eb2 = document.createElement('div'); eb2.className = 'eyebrow'; eb2.textContent = 'Ed è arrivato a';
-  const b = document.createElement('p'); b.className = 'to'; b.textContent = to;
-  el.append(eb, a, arrow, eb2, b);
-  if (party) { confetti(); haptic('success'); }
-  return el;
-}
-// A short burst of paper bits falling from the top of the screen.
-function confetti() {
-  const box = document.createElement('div'); box.className = 'confetti'; box.setAttribute('aria-hidden', 'true');
-  const colors = ['#FFD966', '#FFC2D4', '#BDEFD8', '#BFE3FF', '#D9CCFF', '#FF9A9A'];
-  for (let i = 0; i < 36; i++) {
-    const p = document.createElement('i');
-    p.style.left = Math.random() * 100 + '%';
-    p.style.background = colors[i % colors.length];
-    p.style.setProperty('--x', (Math.random() * 120 - 60) + 'px');
-    p.style.setProperty('--r', (Math.random() * 720 - 360) + 'deg');
-    p.style.setProperty('--d', (1.1 + Math.random() * 0.9) + 's');
-    p.style.setProperty('--w', (Math.random() * 0.25) + 's');
-    box.append(p);
-  }
-  document.body.append(box);
-  setTimeout(() => box.remove(), 2600);
-}
 export function entryEl(e, verb, animate) {
   const el = document.createElement('article');
   el.className = 'entry';
@@ -165,7 +132,7 @@ async function albumFile(c) {
   const who = nameOf(S.meta.order[c]);
   const entries = await chainEntries(c), said = verbsOf(entries);
   const blob = await albumBlob({
-    code: S.code, title: 'L’album di ' + who, finale: finaleOf(entries),
+    code: S.code, title: 'L’album di ' + who,
     entries: entries.map(e => ({
       label: nameOf(e.by) + said[e.k], color: colorOf(e.by), drawing: e.k % 2 === 1,
       text: textOf(e), strokes: e.k % 2 === 1 ? strokesFrom(e.v && e.v.s) : []

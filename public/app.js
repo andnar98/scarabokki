@@ -1,6 +1,6 @@
 import * as net from './net.js';
 import { Pad, RATIO, render, sizeCanvas, strokesFrom, encode, strokeKey } from './draw.js';
-import { $, screen, showScreen, toast, ask, menu, lightbox, dismissTop, haptic, syncRows } from './ui.js';
+import { $, screen, showScreen, toast, ask, menu, dismissTop, haptic, syncRows } from './ui.js';
 import { sound, soundOn, setSound } from './sound.js';
 import { kindOf, albumOf, authorOf, roundMs, roundOver } from './game.js';
 import { T, CFG, LETTERS, idea } from './config.js';
@@ -46,13 +46,27 @@ const wait = ms => new Promise(res => setTimeout(res, ms));
 // ---------------------------------------------------------------------------
 // Device: viewport, wake lock, connection banner
 // ---------------------------------------------------------------------------
+// The page keeps the size of the screen: the on-screen keyboard covers its lower part instead of
+// shrinking it, so nothing moves or resizes when someone taps a text box. The text boxes of the
+// game sit high enough to stay above the keyboard.
+const typing = () => { const a = document.activeElement; return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'); };
 function setupViewport() {
-  const vv = window.visualViewport;
-  const set = () => document.documentElement.style.setProperty('--app-h', Math.round(vv ? vv.height : window.innerHeight) + 'px');
+  const set = () => { if (!typing()) document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px'); };
   set();
-  if (vv) { vv.addEventListener('resize', set); vv.addEventListener('scroll', () => window.scrollTo(0, 0)); }
-  window.addEventListener('resize', set);
+  window.addEventListener('resize', () => { set(); if (!typing()) fitSeen(); });
+  // when the keyboard closes, undo any shift the browser made to show a text box
+  document.addEventListener('focusout', () => setTimeout(() => { if (!typing()) { window.scrollTo(0, 0); set(); fitSeen(); } }, 150));
+  // How much of the screen stays visible above the keyboard: learned the first time someone types
+  // (the name, the first sentence) and remembered on this phone. The drawing to describe uses it.
+  const vv = window.visualViewport;
+  if (vv) vv.addEventListener('resize', () => {
+    if (!typing()) return;
+    const ratio = (vv.offsetTop + vv.height) / window.innerHeight;
+    if (ratio > 0.3 && ratio < 0.9) store.set('kbRatio', Math.round(ratio * 1000) / 1000);
+  });
 }
+// Where the keyboard begins, as a share of the screen height (no keyboard on a computer).
+const keyboardTop = () => (window.matchMedia('(pointer: coarse)').matches ? store.get('kbRatio', 0.56) : 1);
 let wake = null;
 async function keepAwake() {
   try {
@@ -507,12 +521,12 @@ async function startRound(r, live) {
     t.text = (mine && typeof mine.t === 'string' && mine.t) || (local && local.t) || '';
     $('phrase').value = t.text; countChars();
     $('writeEyebrow').textContent = `Turno ${r + 1} di ${N}`;
-    $('writeTitle').textContent = kind === 'first' ? 'Scrivi una frase' : kind === 'describe' ? 'Cosa vedi nel disegno?' : 'Scrivi una frase nuova';
+    $('writeTitle').textContent = kind === 'first' ? 'Scrivi una frase' : kind === 'describe' ? 'Cosa vedi?' : 'Scrivi una frase nuova';
     $('phrase').placeholder = kind === 'describe' ? 'Descrivilo in poche parole…' : 'Scrivi qui…';
-    $('idea').hidden = kind === 'describe';
-    $('writeNoteText').textContent = kind === 'first'
+    $('writeRow').hidden = kind === 'describe';
+    $('writeHint').textContent = kind === 'first'
       ? 'Qualcosa di divertente da far disegnare a chi viene dopo di te.'
-      : 'Il disegno che dovevi descrivere è rimasto vuoto. Scrivi una frase da far disegnare.';
+      : 'Il disegno che dovevi descrivere è rimasto vuoto: scrivi tu una frase da far disegnare.';
   }
   t.ready = true;
   haptic('medium'); sound('round');
@@ -529,27 +543,29 @@ function showTask() {
   }
   else {
     show('write');
-    $('seenBtn').hidden = t.kind !== 'describe'; $('writeNote').hidden = t.kind === 'describe';
-    if (t.kind === 'describe') fitSeen();
+    $('seen').hidden = t.kind !== 'describe'; $('writeHint').hidden = t.kind === 'describe';
+    fitSeen();
   }
   tick();
 }
-// The drawing to describe, as big as the screen allows; a tap brings back the keyboard.
-async function zoomSeen() {
-  const t = S.task; if (!t || t.kind !== 'describe') return;
-  const had = document.activeElement === $('phrase');
-  $('phrase').blur();
-  const w = Math.floor(Math.min(window.innerWidth - 24, (window.innerHeight - 90) / RATIO));
-  sizeCanvas($('zoomSheet'), w); render($('zoomSheet'), t.seen || []);
-  await lightbox($('zoomView'));
-  if (had && screen() === 'write') $('phrase').focus({ preventScroll: true });
+// How far from the top of the window an element sits once its screen has finished sliding in
+// (measuring during the slide-in animation would otherwise be off by a few pixels).
+function layoutTop(el) {
+  const scr = el.closest('.screen');
+  return el.getBoundingClientRect().top - scr.getBoundingClientRect().top + scr.offsetTop + scr.offsetParent.getBoundingClientRect().top;
 }
+// The drawing to describe: as large as fits between the top bar and the text box with the
+// keyboard open. Its size is set once, so tapping the text box never moves or resizes it.
 function fitSeen() {
   const t = S.task; if (!t || t.kind !== 'describe' || screen() !== 'write') return;
-  const r = $('writeStage').getBoundingClientRect();
-  const w = Math.floor(Math.min(r.width, r.height / RATIO));
-  if (w < 40) return;
-  sizeCanvas($('seen'), w); render($('seen'), t.seen || []);
+  const body = $('writeBody'), cv = $('seen');
+  const bottom = window.innerHeight * keyboardTop() - 12;          // a little room above the keyboard
+  const h = bottom - layoutTop(body) - $('writeBox').offsetHeight - 12;
+  const w = Math.floor(Math.max(120, Math.min(body.clientWidth, h / RATIO)));
+  const key = w + ':' + t.token;                                   // drawn once per round and size
+  if (cv.dataset.key === key) return;
+  cv.dataset.key = key;
+  sizeCanvas(cv, w); render(cv, t.seen || []);
 }
 
 // --- drawing autosave: each finished stroke is saved on its own, undo removes it ---
@@ -618,22 +634,7 @@ function unsubmit() {
   showTask();
 }
 
-function showWait() { show('wait'); renderWait(); showMine(); }
-// What this player handed in, shown small while waiting (the drawing, or the sentence).
-function showMine() {
-  const t = S.task, box = $('waitMine');
-  if (!t) { box.hidden = true; return; }
-  const drawing = t.kind === 'draw';
-  const empty = drawing ? !pad.strokes.length : !t.text.trim();
-  box.hidden = empty;
-  if (empty) return;
-  $('waitMineTitle').textContent = drawing ? 'Il tuo disegno' : 'La tua frase';
-  $('waitSheet').hidden = !drawing; $('waitText').hidden = drawing;
-  if (drawing) {
-    const w = Math.floor(Math.min(box.clientWidth - 24, 150));
-    sizeCanvas($('waitSheet'), Math.max(80, w), 2); render($('waitSheet'), pad.strokes);
-  } else $('waitText').textContent = t.text.trim();
-}
+function showWait() { show('wait'); renderWait(); }
 function renderWait() {
   const m = S.meta; if (!m || m.status !== 'playing') return;
   const order = m.order || [], r = m.round;
@@ -824,7 +825,6 @@ function setupStatic() {
   setupTimes($('writeTimes'), CFG.writeTimes, 'write');
   $('lobbyCode').onclick = copyCode;
   $('soundBtn').onclick = toggleSound; renderSound();
-  $('seenBtn').onclick = zoomSeen;
   $('saveAll').onclick = saveAll;
   // every button answers the finger with a light tap
   document.addEventListener('pointerdown', e => {
@@ -866,7 +866,6 @@ function setupStatic() {
   });
   $('again').onclick = newGame;
   $('share').onclick = shareAlbum;
-  new ResizeObserver(fitSeen).observe($('writeStage'));
   window.addEventListener('hashchange', () => {
     if (performance.now() - (S.popAt || 0) < 800) return;
     const c = codeFromHash();
