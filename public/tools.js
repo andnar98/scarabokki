@@ -16,9 +16,13 @@ export const SHAPE_ITEMS = [
   { value: 'ellipse', label: 'Cerchio' }, { value: 'tri', label: 'Triangolo' }
 ].map(it => Object.assign(it, { icon: `<svg viewBox="0 0 24 24" aria-hidden="true">${SHAPE_ICONS[it.value]}</svg>` }));
 export const SIZE_NAMES = ['Sottile', 'Medio', 'Grosso'];
+let renderTools = () => {};
+// Every new drawing starts with the black pen: a bucket, an eraser, a shape or a white left on
+// from the drawing before would seem not to draw at all. The thickness and the last shape stay.
+export function freshTools(pad) { pad.tool = 'pen'; pad.color = COLORS[0][0]; renderTools(); }
 export function setupDrawTools(pad) {
   const sw = $('swatches'), tray = $('tray');
-  const renderTools = () => {
+  renderTools = () => {
     for (const t of ['pen', 'shape', 'rub', 'fill']) $(t).setAttribute('aria-pressed', pad.tool === t);
     $('shapeIcon').innerHTML = SHAPE_ICONS[pad.shape || 'any'];
     $('shape').setAttribute('aria-label', 'Forme' + (pad.shape ? ': ' + SHAPE_ITEMS.find(i => i.value === pad.shape).label.toLowerCase() : ''));

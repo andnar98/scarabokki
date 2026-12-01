@@ -10,7 +10,7 @@ import {
   settingsOf, settings, cleanName, gameKey, avatar, tag
 } from './state.js';
 import { stopReveal, clearFeed, onReveal, renderRevealChrome, revealNext, revealPrev, shareAlbum, saveAll } from './reveal.js';
-import { setupDrawTools, blockGestures } from './tools.js';
+import { setupDrawTools, freshTools, blockGestures } from './tools.js';
 
 // The game itself: home, rooms, rounds, timers and the wiring of every button.
 // The other parts live in their own files: config, store, state, reveal (albums), tools (drawing toolbar).
@@ -510,6 +510,8 @@ async function startRound(r, live) {
       quiet(net.put(room(`work/${r}/${S.seat}/s`), obj));
     }
     pad.load(strokes); updUndo();
+    // a new drawing starts with the black pen; coming back to the same one (reconnecting) keeps the tools
+    if (S.toolsFor !== localKey(r)) { S.toolsFor = localKey(r); freshTools(pad); }
     $('drawEyebrow').textContent = `Turno ${r + 1} di ${N}`;
     $('drawPrompt').textContent = t.prompt;
     $('drawPrompt').dataset.len = t.prompt.length > 55 ? 'xl' : t.prompt.length > 32 ? 'l' : '';
