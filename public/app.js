@@ -428,9 +428,9 @@ async function kick(id) {
 }
 async function invite() {
   const url = location.origin + location.pathname + '#' + S.code;
-  const text = `Gioca a Scarabokki con me! Codice ${S.code}`;
+  const text = `Gioca a Skiribokki con me! Codice ${S.code}`;
   if (navigator.share) {
-    try { await navigator.share({ title: 'Scarabokki', text, url }); return; }
+    try { await navigator.share({ title: 'Skiribokki', text, url }); return; }
     catch (e) { if (e && e.name === 'AbortError') return; }
   }
   try { await navigator.clipboard.writeText(url); toast('Link copiato: incollalo nel gruppo.'); }
@@ -713,7 +713,7 @@ async function advance(r) {
       else { m.round = next; m.rkey = String(next); m.endsAt = now + roundMs(set, next) + CFG.intro; }
       return m;
     });
-  } catch (e) { console.warn('[scarabokki] advance', e && e.message); }
+  } catch (e) { console.warn('[skiribokki] advance', e && e.message); }
   setTimeout(() => { if (S.advancing === r) S.advancing = null; }, 3000);
 }
 function maybeTakeHost(now) {

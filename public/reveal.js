@@ -139,7 +139,7 @@ async function albumFile(c) {
     }))
   });
   if (!blob) throw new Error('blob');
-  const name = `scarabokki-${S.code}-${c + 1}-${who.toLowerCase().replace(/[^a-z0-9]+/gi, '-')}.png`;
+  const name = `skiribokki-${S.code}-${c + 1}-${who.toLowerCase().replace(/[^a-z0-9]+/gi, '-')}.png`;
   return new File([blob], name, { type: 'image/png' });
 }
 // Shares the files with the phone's share sheet; where that is missing, downloads them.
@@ -174,6 +174,6 @@ export function saveAll() {
   return busy($('saveAll'), async () => {
     const files = [];
     for (let c = 0; c < S.meta.n; c++) files.push(await albumFile(c));
-    return deliver(files, 'Gli album di Scarabokki');
+    return deliver(files, 'Gli album di Skiribokki');
   });
 }

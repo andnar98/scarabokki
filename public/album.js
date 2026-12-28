@@ -35,7 +35,7 @@ export async function albumBlob({ code, title, entries }) {
   const bg = x.createLinearGradient(0, 0, W * .4, H);
   bg.addColorStop(0, '#F4EFFF'); bg.addColorStop(1, '#FFF0F4');
   x.fillStyle = bg; x.fillRect(0, 0, W, H);
-  x.fillStyle = MUTED; x.font = `700 26px ${BODY}`; x.fillText('SCARABOKKI · PARTITA ' + code, P, 92);
+  x.fillStyle = MUTED; x.font = `700 26px ${BODY}`; x.fillText('SKIRIBOKKI · PARTITA ' + code, P, 92);
   x.fillStyle = INK; x.font = `800 72px ${DISPLAY}`; x.fillText(title, P, 178, inner);
 
   let y = 230;

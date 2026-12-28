@@ -12,7 +12,7 @@ export const S = {
 };
 export const room = p => 'rooms/' + S.code + (p ? '/' + p : '');
 export const noop = () => {};
-export const quiet = p => (p && p.catch ? p.catch(err => console.warn('[scarabokki]', err && (err.code || err.message))) : p);
+export const quiet = p => (p && p.catch ? p.catch(err => console.warn('[skiribokki]', err && (err.code || err.message))) : p);
 export function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 export const nameOf = seat => (S.players[seat] && S.players[seat].name) || 'Qualcuno';
 export const colorOf = seat => AV[hash(String(seat)) % AV.length];

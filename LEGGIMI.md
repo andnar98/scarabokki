@@ -1,6 +1,8 @@
-# Scarabokki
+# Skiribokki
 
 Il telefono senza fili disegnato, per giocare tra amici dal telefono.
+(Prima si chiamava Scarabokki: il progetto Firebase, l'indirizzo del sito e il repository
+GitHub hanno ancora il vecchio nome, e va bene così.)
 
 ## Pubblicare il gioco
 
